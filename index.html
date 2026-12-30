@@ -19,7 +19,6 @@
   #ottica .sfoca { position: absolute; inset: 0; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 22vh, #000 34vh); mask: radial-gradient(circle at 50% 50%, transparent 0 22vh, #000 34vh); }
   #ottica svg { position: absolute; left: 50%; top: 50%; width: 80vh; height: 80vh; margin: -40vh 0 0 -40vh; }
   #start { position: fixed; inset: 0; background: rgba(0,0,0,0.75); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; text-align: center; }
-  #morto { position: fixed; inset: 0; background: rgba(120,0,0,0.6); color: white; display: none; align-items: center; justify-content: center; font-size: 44px; font-weight: bold; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -27,18 +26,15 @@
 <div id="barraBox"><div id="barra"></div><div id="tacche"></div></div>
 <div id="vitaNum">100</div>
 <div id="mirino"></div>
-<div id="morto">SEI MORTO</div>
 <div id="ottica">
   <div class="sfoca"></div>
   <div class="bordo"></div>
   <svg viewBox="-100 -100 200 200" fill="none">
-    <line x1="-100" y1="0" x2="-6" y2="0" stroke="red" stroke-width="0.7"/>
-    <line x1="6" y1="0" x2="100" y2="0" stroke="red" stroke-width="0.7"/>
-    <line x1="0" y1="-100" x2="0" y2="-6" stroke="red" stroke-width="0.7"/>
-    <line x1="0" y1="6" x2="0" y2="100" stroke="red" stroke-width="0.7"/>
-    <line x1="-3" y1="-3" x2="3" y2="3" stroke="red" stroke-width="1.4"/>
-    <line x1="3" y1="-3" x2="-3" y2="3" stroke="red" stroke-width="1.4"/>
-    <g stroke="red" stroke-width="0.8">
+    <line x1="-100" y1="0" x2="100" y2="0" stroke="black" stroke-width="0.7"/>
+    <line x1="0" y1="-100" x2="0" y2="100" stroke="black" stroke-width="0.7"/>
+    <line x1="-6" y1="0" x2="6" y2="0" stroke="black" stroke-width="2.4"/>
+    <line x1="0" y1="-6" x2="0" y2="6" stroke="black" stroke-width="2.4"/>
+    <g stroke="black" stroke-width="0.8">
       <line x1="-6" y1="20" x2="6" y2="20"/>
       <line x1="-9" y1="40" x2="9" y2="40"/>
       <line x1="-6" y1="60" x2="6" y2="60"/>
@@ -50,7 +46,7 @@
       <line x1="-40" y1="-3" x2="-40" y2="3"/>
       <line x1="-60" y1="-3" x2="-60" y2="3"/>
     </g>
-    <g font-size="6" fill="red" stroke="none">
+    <g font-size="6" fill="black" stroke="none">
       <text x="11" y="22">1</text>
       <text x="11" y="42">2</text>
       <text x="11" y="62">3</text>
@@ -95,7 +91,6 @@ terreno.rotation.x = -Math.PI / 2;
 terreno.receiveShadow = true;
 scena.add(terreno);
 
-// ostacoli: scatole su cui si cammina o contro cui si sbatte
 const ostacoli = [];
 function scatola(x, y, z, w, h, d, colore, solido = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colore }));
@@ -106,54 +101,72 @@ function scatola(x, y, z, w, h, d, colore, solido = true) {
   return m;
 }
 
-// ---- PALAZZO: 4 piani, 20 x 16, centro in (0, -14) ----
-const C = 0xb8b0a0, V = 0x88aacc;
+// PALAZZO: 4 piani, x da -10 a 10, z da -22 (fondo) a -6 (fronte con la porta)
+const C = 0xb8b0a0, V = 0x88aacc, GRIGIO = 0x777777;
 const PIANO = 3.4, PIANI = 4, ALT = PIANO * PIANI;
-const X0 = -10, X1 = 10, Z0 = -22, Z1 = -6;
-const SP = 0.4;
+const Z0 = -22, Z1 = -6, SP = 0.4;
 
-// per ogni piano: pareti con finestre (vuoti veri) e porta al piano terra
 for (let p = 0; p < PIANI; p++) {
   const y0 = p * PIANO;
-  // parete nord (fondo)
   scatola(0, y0 + PIANO / 2, Z0, 20, PIANO, SP, C);
-  // pareti est e ovest
-  scatola(X0, y0 + PIANO / 2, (Z0 + Z1) / 2, SP, PIANO, 16, C);
-  scatola(X1, y0 + PIANO / 2, (Z0 + Z1) / 2, SP, PIANO, 16, C);
-  // parete sud (fronte)
+  scatola(-10, y0 + PIANO / 2, (Z0 + Z1) / 2, SP, PIANO, 16, C);
+  scatola(10, y0 + PIANO / 2, (Z0 + Z1) / 2, SP, PIANO, 16, C);
   if (p === 0) {
-    // porta larga 4, alta 2.6: due pilastri e un architrave
-    scatola(-6, PIANO / 2, Z1, 8, PIANO, SP, C);
-    scatola(6, PIANO / 2, Z1, 8, PIANO, SP, C);
-    scatola(0, 2.6 + (PIANO - 2.6) / 2, Z1, 4, PIANO - 2.6, SP, C);
+    scatola(-6.5, PIANO / 2, Z1, 7, PIANO, SP, C);
+    scatola(6.5, PIANO / 2, Z1, 7, PIANO, SP, C);
+    scatola(0, 2.7 + (PIANO - 2.7) / 2, Z1, 6, PIANO - 2.7, SP, C);
   } else {
-    // piani alti: fascia piena con finestre vere (bordo basso 0-1, alto 2.2-3.4)
     scatola(0, y0 + 0.5, Z1, 20, 1, SP, C);
-    scatola(0, y0 + 2.8, Z1, 20, 1.2, SP, C);
+    scatola(0, y0 + 2.9, Z1, 20, 1, SP, C);
     for (const [a, b] of [[-10, -7.5], [-4.5, -1.5], [1.5, 4.5], [7.5, 10]]) {
-      scatola((a + b) / 2, y0 + 1.6, Z1, b - a, 1.2, SP, C);
+      scatola((a + b) / 2, y0 + 1.7, Z1, b - a, 1.4, SP, C);
     }
-    // vetri finti, non solidi, un poco dentro
-    for (const x of [-6, 0, 6]) scatola(x, y0 + 1.6, Z1 + 0.05, 3, 1.2, 0.04, V, false);
+    for (const x of [-6, 0, 6]) scatola(x, y0 + 1.7, Z1 + 0.05, 3, 1.4, 0.04, V, false);
   }
 }
-// finestre anche sul fondo, solo come vetri e fasce
-// pavimenti dei piani alti, con un buco di 4 x 14 sul lato destro per le scale
+
+// Scale: due scale lunghe sui lati, ognuna sale per tutti i piani.
+// Scala ovest (x = -8.1): sale dal fronte verso il fondo, per piani pari.
+// Scala est (x = 8.1): sale dal fondo verso il fronte, per piani dispari.
+// Alzata 0.2, pedata 0.55, larghezza 3.
+const ALZ = 0.2, PED = 0.55, LS = 3;
+const N = Math.round(PIANO / ALZ);
+const XO = -8.1, XE = 8.1;
+// lunghezza di una rampa = N * PED = 9.35. Parte da 0.8 dal muro.
+const LUNGH = N * PED;
+
+// pavimenti: ogni piano alto ha il buco dove arriva la scala che sale e dove parte quella che sale ancora
+// piano p (1..3): pavimento pieno tranne due buchi: uno sopra la scala ovest se p e dispari... vedi sotto
 for (let p = 1; p < PIANI; p++) {
-  scatola(-3, p * PIANO - 0.15, (Z0 + Z1) / 2, 14, 0.3, 16, 0x777777);
-  scatola(8, p * PIANO - 0.15, (Z0 + Z1) / 2 + 6.5, 4, 0.3, 3, 0x777777);
-  scatola(8, p * PIANO - 0.15, Z0 + 1.5, 4, 0.3, 3, 0x777777);
+  const y = p * PIANO - 0.15;
+  const zc = (Z0 + Z1) / 2;
+  // fascia centrale piena
+  scatola(0, y, zc, 13.2, 0.3, 16, GRIGIO);
+  // lato ovest: la scala ovest arriva qui dal piano sotto se p-1 e pari
+  // lato est: la scala est arriva qui se p-1 e dispari
+  if ((p - 1) % 2 === 0) {
+    // arriva la scala ovest: buco su ovest davanti, pavimento dietro
+    scatola(XO, y, Z0 + (16 - LUNGH - 0.6) / 2, LS + 0.2, 0.3, 16 - LUNGH - 0.6, GRIGIO);
+    // est: pavimento pieno
+    scatola(XE, y, zc, LS + 0.2, 0.3, 16, GRIGIO);
+  } else {
+    scatola(XE, y, Z1 - (16 - LUNGH - 0.6) / 2, LS + 0.2, 0.3, 16 - LUNGH - 0.6, GRIGIO);
+    scatola(XO, y, zc, LS + 0.2, 0.3, 16, GRIGIO);
+  }
 }
 const tetto = scatola(0, ALT + 0.15, (Z0 + Z1) / 2, 21, 0.3, 17, 0x8a5a4a);
 
-// scale larghe: 3 metri, una rampa a gradini per ogni piano, lungo il lato destro
-const GR = 17;
-const alzata = PIANO / GR;
-for (let p = 0; p < PIANI - 1; p++) {
-  for (let i = 0; i < GR; i++) {
-    const quota = p * PIANO + (i + 1) * alzata;
-    const z = (p % 2 === 0) ? (Z1 - 1.6 - i * 0.55) : (Z0 + 1.6 + i * 0.55);
-    scatola(8, quota - alzata / 2, z, 3, alzata, 0.6, 0x999999);
+// gradini
+for (let p = 0; p < PIANI; p++) {
+  for (let i = 0; i < N; i++) {
+    const quota = p * PIANO + (i + 1) * ALZ;
+    if (p % 2 === 0) {
+      // scala ovest: parte dal fronte (z = Z1 - 0.8) e va verso il fondo
+      scatola(XO, quota - ALZ / 2, Z1 - 0.8 - i * PED, LS, ALZ, PED, 0x9a9a9a);
+    } else {
+      // scala est: parte dal fondo e va verso il fronte
+      scatola(XE, quota - ALZ / 2, Z0 + 0.8 + i * PED, LS, ALZ, PED, 0x9a9a9a);
+    }
   }
 }
 
@@ -162,7 +175,7 @@ scatola(-15, 0.5, 5, 4, 1, 1, 0x888888);
 scatola(14, 0.5, 8, 1, 1, 4, 0x888888);
 scatola(-4, 0.75, 8, 3, 1.5, 1.2, 0x666666);
 scatola(6, 0.75, 14, 3, 1.5, 1.2, 0x666666);
-// auto con ruote, finestrini e fari
+  // auto con ruote, finestrini e fari
 function creaAuto(x, z, colore, rot) {
   const g = new THREE.Group();
   const lamiera = new THREE.MeshLambertMaterial({ color: colore });
@@ -206,12 +219,11 @@ function creaAuto(x, z, colore, rot) {
 creaAuto(22, -5, 0xaa2222, 0.3);
 creaAuto(-22, 10, 0x2244aa, -0.6);
 
-// armi: tutte con la canna verso -Z
 const tipiArma = {
-  pistola:  { nome: "Pistola", lung: 0.3, danno: 12, testa: 2, cadenza: 0.3 },
-  fucile:   { nome: "Fucile d'assalto", lung: 0.85, danno: 8, testa: 1.6, cadenza: 0.09 },
-  cecchino: { nome: "Cecchino", lung: 1.4, danno: 55, testa: 3, cadenza: 1.2 },
-  pompa:    { nome: "Pompa", lung: 1.0, danno: 45, testa: 1.5, cadenza: 0.9 }
+  pistola:  { nome: "Pistola", danno: 12, testa: 2, cadenza: 0.3 },
+  fucile:   { nome: "Fucile d'assalto", danno: 8, testa: 1.6, cadenza: 0.09 },
+  cecchino: { nome: "Cecchino", danno: 55, testa: 3, cadenza: 1.2 },
+  pompa:    { nome: "Pompa", danno: 45, testa: 1.5, cadenza: 0.9 }
 };
 function pezzo(g, w, h, d, x, y, z, colore, rx = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colore }));
@@ -229,24 +241,21 @@ function cilindro(g, r, lung, x, y, z, colore) {
 }
 function creaModelloArma(tipo) {
   const g = new THREE.Group();
-  const NERO = 0x1a1a1a, GRIGIO = 0x444444, LEGNO = 0x6b4423, VERDE = 0x3a4a3a;
+  const NERO = 0x1a1a1a, GRIGIO2 = 0x444444, LEGNO = 0x6b4423, VERDE = 0x3a4a3a;
   if (tipo === "pistola") {
-    pezzo(g, 0.06, 0.09, 0.3, 0, 0.02, -0.05, GRIGIO);
+    pezzo(g, 0.06, 0.09, 0.3, 0, 0.02, -0.05, GRIGIO2);
     pezzo(g, 0.05, 0.05, 0.1, 0, 0.0, -0.22, NERO);
     cilindro(g, 0.015, 0.1, 0, 0.03, -0.25, NERO);
     pezzo(g, 0.055, 0.18, 0.08, 0, -0.1, 0.06, NERO, -0.25);
-    pezzo(g, 0.01, 0.02, 0.02, 0, 0.075, -0.19, 0xffffff);
-    pezzo(g, 0.01, 0.02, 0.02, 0, 0.075, 0.07, 0xffffff);
     g.userData.punta = new THREE.Vector3(0, 0.03, -0.32);
   } else if (tipo === "fucile") {
     pezzo(g, 0.08, 0.12, 0.5, 0, 0, 0, VERDE);
     cilindro(g, 0.018, 0.35, 0, 0.02, -0.42, NERO);
-    pezzo(g, 0.05, 0.05, 0.2, 0, -0.01, -0.3, GRIGIO);
+    pezzo(g, 0.05, 0.05, 0.2, 0, -0.01, -0.3, GRIGIO2);
     pezzo(g, 0.07, 0.15, 0.25, 0, -0.01, 0.35, LEGNO);
     pezzo(g, 0.06, 0.2, 0.09, 0, -0.14, 0.05, NERO, -0.2);
     pezzo(g, 0.06, 0.25, 0.1, 0, -0.17, -0.12, 0x222222, 0.15);
     pezzo(g, 0.03, 0.04, 0.3, 0, 0.08, -0.05, NERO);
-    pezzo(g, 0.012, 0.04, 0.012, 0, 0.1, -0.35, 0xffffff);
     g.userData.punta = new THREE.Vector3(0, 0.02, -0.62);
   } else if (tipo === "cecchino") {
     pezzo(g, 0.07, 0.11, 0.6, 0, 0, 0, 0x2a2a2a);
@@ -255,20 +264,17 @@ function creaModelloArma(tipo) {
     pezzo(g, 0.08, 0.17, 0.4, 0, -0.02, 0.5, LEGNO);
     pezzo(g, 0.06, 0.18, 0.08, 0, -0.14, 0.12, NERO, -0.2);
     cilindro(g, 0.04, 0.4, 0, 0.14, -0.05, NERO);
-    cilindro(g, 0.05, 0.08, 0, 0.14, -0.28, GRIGIO);
-    cilindro(g, 0.045, 0.08, 0, 0.14, 0.18, GRIGIO);
-    pezzo(g, 0.02, 0.06, 0.04, 0, 0.09, -0.05, GRIGIO);
-    pezzo(g, 0.01, 0.1, 0.01, -0.03, -0.1, -0.7, GRIGIO, 0.5);
-    pezzo(g, 0.01, 0.1, 0.01, 0.03, -0.1, -0.7, GRIGIO, 0.5);
+    cilindro(g, 0.05, 0.08, 0, 0.14, -0.28, GRIGIO2);
+    cilindro(g, 0.045, 0.08, 0, 0.14, 0.18, GRIGIO2);
+    pezzo(g, 0.02, 0.06, 0.04, 0, 0.09, -0.05, GRIGIO2);
     g.userData.punta = new THREE.Vector3(0, 0.02, -1.05);
   } else {
-    pezzo(g, 0.08, 0.1, 0.4, 0, 0, 0.05, GRIGIO);
+    pezzo(g, 0.08, 0.1, 0.4, 0, 0, 0.05, GRIGIO2);
     cilindro(g, 0.022, 0.65, 0, 0.03, -0.5, NERO);
     cilindro(g, 0.02, 0.55, 0, -0.03, -0.45, 0x333333);
     pezzo(g, 0.1, 0.08, 0.25, 0, -0.04, -0.3, LEGNO);
     pezzo(g, 0.07, 0.17, 0.35, 0, -0.04, 0.45, LEGNO);
     pezzo(g, 0.05, 0.18, 0.08, 0, -0.13, 0.1, NERO, -0.2);
-    pezzo(g, 0.012, 0.012, 0.03, 0, 0.065, -0.78, 0xffffff);
     g.userData.punta = new THREE.Vector3(0, 0.03, -0.85);
   }
   return g;
@@ -291,7 +297,6 @@ spawnArma("fucile", 3, 15);
 spawnArma("pompa", -3, 12);
 spawnArma("cecchino", 0, 10);
 
-// bersagli
 const bersagli = [];
 function creaBersaglio(x, z) {
   const g = new THREE.Group();
@@ -309,7 +314,6 @@ function creaBersaglio(x, z) {
 }
 creaBersaglio(-6, 0); creaBersaglio(8, -3); creaBersaglio(0, 6); creaBersaglio(15, 10); creaBersaglio(-20, -10);
 
-// effetti: scia del proiettile e lampo
 const effetti = [];
 function scia(da, a) {
   const dir = new THREE.Vector3().subVectors(a, da);
@@ -327,7 +331,6 @@ function scintilla(pos, colore) {
   effetti.push({ mesh: m, vita: 0.12 });
 }
 
-// stato del giocatore
 const g = { vita: 100, arma: null, vy: 0, aTerra: true, ultimoSparo: -10, mira: false };
 const tasti = {};
 let yaw = 0, pitch = 0, attivo = false;
