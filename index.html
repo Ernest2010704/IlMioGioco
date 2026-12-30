@@ -57,7 +57,7 @@
 <div id="start">
   <h1>Caos Party</h1>
   <p>Clicca per giocare</p>
-  <p>WASD muovi, Shift corri, mouse guarda, click sinistro spara, click destro mira, E raccogli, spazio salta</p>
+  <p>WASD muovi, Shift corri, mouse guarda, click sinistro spara, click destro mira, E raccogli, R ricarica, G granata, spazio salta</p>
 </div>
 
 <script type="importmap">
@@ -73,6 +73,7 @@ const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 30
 camera.position.set(0, 1.7, 20);
 camera.rotation.order = "YXZ";
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
@@ -81,9 +82,9 @@ scena.add(new THREE.HemisphereLight(0xffffff, 0x556655, 0.8));
 const sole = new THREE.DirectionalLight(0xffffff, 0.9);
 sole.position.set(40, 60, 20);
 sole.castShadow = true;
-sole.shadow.camera.left = -80; sole.shadow.camera.right = 80;
-sole.shadow.camera.top = 80; sole.shadow.camera.bottom = -80;
-sole.shadow.mapSize.set(2048, 2048);
+sole.shadow.camera.left = -45; sole.shadow.camera.right = 45;
+sole.shadow.camera.top = 45; sole.shadow.camera.bottom = -45;
+sole.shadow.mapSize.set(1024, 1024);
 scena.add(sole);
 
 const terreno = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshLambertMaterial({ color: 0x5a8f4a }));
@@ -95,16 +96,17 @@ const ostacoli = [];
 function scatola(x, y, z, w, h, d, colore, solido = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colore }));
   m.position.set(x, y, z);
-  m.castShadow = true; m.receiveShadow = true;
+  m.castShadow = solido && h > 0.5; m.receiveShadow = true;
   scena.add(m);
   if (solido) ostacoli.push(m);
   return m;
 }
 
 // PALAZZO: 4 piani, x da -10 a 10, z da -22 (fondo) a -6 (fronte con la porta)
-const C = 0xb8b0a0, V = 0x88aacc, GRIGIO = 0x777777;
+const C = 0xb8b0a0, GRIGIO = 0x777777;
 const PIANO = 3.4, PIANI = 4, ALT = PIANO * PIANI;
 const Z0 = -22, Z1 = -6, SP = 0.4;
+const vetro = new THREE.MeshLambertMaterial({ color: 0x99ccff, transparent: true, opacity: 0.25 });
 
 for (let p = 0; p < PIANI; p++) {
   const y0 = p * PIANO;
@@ -121,76 +123,82 @@ for (let p = 0; p < PIANI; p++) {
     for (const [a, b] of [[-10, -7.5], [-4.5, -1.5], [1.5, 4.5], [7.5, 10]]) {
       scatola((a + b) / 2, y0 + 1.7, Z1, b - a, 1.4, SP, C);
     }
-    for (const x of [-6, 0, 6]) scatola(x, y0 + 1.7, Z1 + 0.05, 3, 1.4, 0.04, V, false);
-  }
-}
-
-// Scale: due scale lunghe sui lati, ognuna sale per tutti i piani.
-// Scala ovest (x = -8.1): sale dal fronte verso il fondo, per piani pari.
-// Scala est (x = 8.1): sale dal fondo verso il fronte, per piani dispari.
-// Alzata 0.2, pedata 0.55, larghezza 3.
-const ALZ = 0.2, PED = 0.55, LS = 3;
-const N = Math.round(PIANO / ALZ);
-const XO = -8.1, XE = 8.1;
-// lunghezza di una rampa = N * PED = 9.35. Parte da 0.8 dal muro.
-const LUNGH = N * PED;
-
-// pavimenti: ogni piano alto ha il buco dove arriva la scala che sale e dove parte quella che sale ancora
-// piano p (1..3): pavimento pieno tranne due buchi: uno sopra la scala ovest se p e dispari... vedi sotto
-for (let p = 1; p < PIANI; p++) {
-  const y = p * PIANO - 0.15;
-  const zc = (Z0 + Z1) / 2;
-  // fascia centrale piena
-  scatola(0, y, zc, 13.2, 0.3, 16, GRIGIO);
-  // lato ovest: la scala ovest arriva qui dal piano sotto se p-1 e pari
-  // lato est: la scala est arriva qui se p-1 e dispari
-  if ((p - 1) % 2 === 0) {
-    // arriva la scala ovest: buco su ovest davanti, pavimento dietro
-    scatola(XO, y, Z0 + (16 - LUNGH - 0.6) / 2, LS + 0.2, 0.3, 16 - LUNGH - 0.6, GRIGIO);
-    // est: pavimento pieno
-    scatola(XE, y, zc, LS + 0.2, 0.3, 16, GRIGIO);
-  } else {
-    scatola(XE, y, Z1 - (16 - LUNGH - 0.6) / 2, LS + 0.2, 0.3, 16 - LUNGH - 0.6, GRIGIO);
-    scatola(XO, y, zc, LS + 0.2, 0.3, 16, GRIGIO);
-  }
-}
-const tetto = scatola(0, ALT + 0.15, (Z0 + Z1) / 2, 21, 0.3, 17, 0x8a5a4a);
-
-// gradini
-for (let p = 0; p < PIANI; p++) {
-  for (let i = 0; i < N; i++) {
-    const quota = p * PIANO + (i + 1) * ALZ;
-    if (p % 2 === 0) {
-      // scala ovest: parte dal fronte (z = Z1 - 0.8) e va verso il fondo
-      scatola(XO, quota - ALZ / 2, Z1 - 0.8 - i * PED, LS, ALZ, PED, 0x9a9a9a);
-    } else {
-      // scala est: parte dal fondo e va verso il fronte
-      scatola(XE, quota - ALZ / 2, Z0 + 0.8 + i * PED, LS, ALZ, PED, 0x9a9a9a);
+    // vetri: trasparenti e non solidi, si vede fuori
+    for (const x of [-6, 0, 6]) {
+      const v = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 0.05), vetro);
+      v.position.set(x, y0 + 1.7, Z1);
+      scena.add(v);
     }
   }
 }
 
-// ripari moderni
+// Scale: partono 1.6 dentro dal muro del fronte (o del fondo), non attaccate
+const ALZ = 0.2, PED = 0.55, LS = 3;
+const N = Math.round(PIANO / ALZ);
+const XO = -8.1, XE = 8.1;
+const LUNGH = N * PED;
+const DENTRO = 1.6;
+
+for (let p = 1; p < PIANI; p++) {
+  const y = p * PIANO - 0.15;
+  const zc = (Z0 + Z1) / 2;
+  scatola(0, y, zc, 13.2, 0.3, 16, GRIGIO);
+  if ((p - 1) % 2 === 0) {
+    const lungBuco = LUNGH + DENTRO + 0.4;
+    scatola(XO, y, Z0 + (16 - lungBuco) / 2, LS + 0.2, 0.3, 16 - lungBuco, GRIGIO);
+    scatola(XE, y, zc, LS + 0.2, 0.3, 16, GRIGIO);
+  } else {
+    const lungBuco = LUNGH + DENTRO + 0.4;
+    scatola(XE, y, Z1 - (16 - lungBuco) / 2, LS + 0.2, 0.3, 16 - lungBuco, GRIGIO);
+    scatola(XO, y, zc, LS + 0.2, 0.3, 16, GRIGIO);
+  }
+}
+// tetto solido: un unico blocco, senza scale che lo attraversano
+const tetto = scatola(0, ALT + 0.15, (Z0 + Z1) / 2, 21, 0.3, 17, 0x8a5a4a);
+
+// gradini: solo per i piani 0, 1, 2 (l'ultimo piano sale fino al tetto ma non lo buca)
+for (let p = 0; p < PIANI - 1; p++) {
+  for (let i = 0; i < N; i++) {
+    const quota = p * PIANO + (i + 1) * ALZ;
+    if (p % 2 === 0) {
+      scatola(XO, quota - ALZ / 2, Z1 - DENTRO - i * PED, LS, ALZ, PED, 0x9a9a9a);
+    } else {
+      scatola(XE, quota - ALZ / 2, Z0 + DENTRO + i * PED, LS, ALZ, PED, 0x9a9a9a);
+    }
+  }
+}
+
 scatola(-15, 0.5, 5, 4, 1, 1, 0x888888);
 scatola(14, 0.5, 8, 1, 1, 4, 0x888888);
 scatola(-4, 0.75, 8, 3, 1.5, 1.2, 0x666666);
 scatola(6, 0.75, 14, 3, 1.5, 1.2, 0x666666);
-  // auto con ruote, finestrini e fari
+  // AUTO: modello dettagliato e collisione fatta di scatole che seguono davvero la forma
 function creaAuto(x, z, colore, rot) {
   const g = new THREE.Group();
   const lamiera = new THREE.MeshLambertMaterial({ color: colore });
-  const corpo = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 1.9), lamiera);
-  corpo.position.y = 0.65;
-  const cofano = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.8), lamiera);
-  cofano.position.set(1.4, 1.1, 0);
-  const abitacolo = new THREE.Mesh(new THREE.BoxGeometry(2, 0.7, 1.7), new THREE.MeshLambertMaterial({ color: 0x99bbdd }));
-  abitacolo.position.set(-0.4, 1.3, 0);
-  const tettino = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.6), lamiera);
-  tettino.position.set(-0.4, 1.7, 0);
-  g.add(corpo, cofano, abitacolo, tettino);
+  const scuro = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+  const vetroAuto = new THREE.MeshLambertMaterial({ color: 0x88aacc, transparent: true, opacity: 0.6 });
+  function box(w, h, d, px, py, pz, mat) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(px, py, pz);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  }
+  box(4.2, 0.55, 1.9, 0, 0.62, 0, lamiera);
+  box(1.2, 0.18, 1.8, 1.45, 0.98, 0, lamiera);
+  box(1.0, 0.18, 1.8, -1.6, 0.98, 0, lamiera);
+  box(2.0, 0.6, 1.7, -0.2, 1.3, 0, vetroAuto);
+  box(1.9, 0.08, 1.6, -0.2, 1.64, 0, lamiera);
+  box(0.08, 0.6, 0.08, 0.78, 1.3, 0.8, lamiera);
+  box(0.08, 0.6, 0.08, 0.78, 1.3, -0.8, lamiera);
+  box(0.08, 0.6, 0.08, -1.18, 1.3, 0.8, lamiera);
+  box(0.08, 0.6, 0.08, -1.18, 1.3, -0.8, lamiera);
+  box(0.1, 0.16, 1.5, 2.12, 0.5, 0, scuro);
+  box(0.1, 0.16, 1.5, -2.12, 0.5, 0, scuro);
   const gomma = new THREE.MeshLambertMaterial({ color: 0x111111 });
   const cerchio = new THREE.MeshLambertMaterial({ color: 0xcccccc });
-  for (const [dx, dz] of [[1.3, 0.95], [1.3, -0.95], [-1.3, 0.95], [-1.3, -0.95]]) {
+  for (const [dx, dz] of [[1.35, 0.95], [1.35, -0.95], [-1.35, 0.95], [-1.35, -0.95]]) {
     const r = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 16), gomma);
     r.rotation.x = Math.PI / 2;
     r.position.set(dx, 0.4, dz);
@@ -200,30 +208,34 @@ function creaAuto(x, z, colore, rot) {
     g.add(r, c);
   }
   for (const dz of [0.65, -0.65]) {
-    const faro = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffcc }));
-    faro.position.set(2.1, 0.75, dz);
-    const fanalino = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.3), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
-    fanalino.position.set(-2.1, 0.75, dz);
+    const faro = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.32), new THREE.MeshBasicMaterial({ color: 0xffffcc }));
+    faro.position.set(2.12, 0.78, dz);
+    const fanalino = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.32), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+    fanalino.position.set(-2.12, 0.78, dz);
     g.add(faro, fanalino);
   }
   g.position.set(x, 0, z);
   g.rotation.y = rot;
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scena.add(g);
-  const col = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.8, 1.9), new THREE.MeshBasicMaterial({ visible: false }));
-  col.position.set(x, 0.9, z);
-  col.rotation.y = rot;
-  scena.add(col);
-  ostacoli.push(col);
+  // collisione: una scatola per il corpo basso e una per l'abitacolo, entrambe solide e calpestabili
+  function colonna(w, h, d, lx, ly) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }));
+    const c = Math.cos(rot), s = Math.sin(rot);
+    col.position.set(x + lx * c, ly, z - lx * s);
+    col.rotation.y = rot;
+    scena.add(col);
+    ostacoli.push(col);
+  }
+  colonna(4.2, 1.0, 1.9, 0, 0.5);
+  colonna(2.0, 0.7, 1.7, -0.2, 1.35);
 }
 creaAuto(22, -5, 0xaa2222, 0.3);
 creaAuto(-22, 10, 0x2244aa, -0.6);
-
-const tipiArma = {
-  pistola:  { nome: "Pistola", danno: 12, testa: 2, cadenza: 0.3 },
-  fucile:   { nome: "Fucile d'assalto", danno: 8, testa: 1.6, cadenza: 0.09 },
-  cecchino: { nome: "Cecchino", danno: 55, testa: 3, cadenza: 1.2 },
-  pompa:    { nome: "Pompa", danno: 45, testa: 1.5, cadenza: 0.9 }
+  const tipiArma = {
+  pistola:  { nome: "Pistola", danno: 12, testa: 2, cadenza: 0.3, caricatore: 20, ricarica: 1.4 },
+  fucile:   { nome: "Fucile d'assalto", danno: 8, testa: 1.6, cadenza: 0.09, caricatore: 30, ricarica: 2.0 },
+  cecchino: { nome: "Cecchino", danno: 55, testa: 3, cadenza: 1.2, caricatore: 5, ricarica: 2.6 },
+  pompa:    { nome: "Pompa", danno: 45, testa: 1.5, cadenza: 0.9, caricatore: 8, ricarica: 2.4 }
 };
 function pezzo(g, w, h, d, x, y, z, colore, rx = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colore }));
@@ -233,7 +245,7 @@ function pezzo(g, w, h, d, x, y, z, colore, rx = 0) {
   return m;
 }
 function cilindro(g, r, lung, x, y, z, colore) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, lung, 10), new THREE.MeshLambertMaterial({ color: colore }));
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, lung, 12), new THREE.MeshLambertMaterial({ color: colore }));
   m.rotation.x = Math.PI / 2;
   m.position.set(x, y, z);
   g.add(m);
@@ -241,41 +253,49 @@ function cilindro(g, r, lung, x, y, z, colore) {
 }
 function creaModelloArma(tipo) {
   const g = new THREE.Group();
-  const NERO = 0x1a1a1a, GRIGIO2 = 0x444444, LEGNO = 0x6b4423, VERDE = 0x3a4a3a;
+  const NERO = 0x1a1a1a, GRIGIO2 = 0x444444, ACCIAIO = 0x777777, LEGNO = 0x6b4423, VERDE = 0x3a4a3a;
   if (tipo === "pistola") {
-    pezzo(g, 0.06, 0.09, 0.3, 0, 0.02, -0.05, GRIGIO2);
-    pezzo(g, 0.05, 0.05, 0.1, 0, 0.0, -0.22, NERO);
-    cilindro(g, 0.015, 0.1, 0, 0.03, -0.25, NERO);
-    pezzo(g, 0.055, 0.18, 0.08, 0, -0.1, 0.06, NERO, -0.25);
-    g.userData.punta = new THREE.Vector3(0, 0.03, -0.32);
+    pezzo(g, 0.05, 0.07, 0.28, 0, 0.03, -0.05, ACCIAIO);
+    pezzo(g, 0.056, 0.05, 0.3, 0, -0.01, -0.04, GRIGIO2);
+    cilindro(g, 0.014, 0.08, 0, 0.035, -0.22, NERO);
+    pezzo(g, 0.052, 0.17, 0.075, 0, -0.1, 0.07, NERO, -0.22);
+    pezzo(g, 0.012, 0.04, 0.05, 0, -0.045, 0.0, NERO);
+    pezzo(g, 0.01, 0.02, 0.02, 0, 0.072, -0.17, 0xffffff);
+    pezzo(g, 0.01, 0.02, 0.02, 0, 0.072, 0.07, 0xffffff);
+    g.userData.punta = new THREE.Vector3(0, 0.035, -0.28);
   } else if (tipo === "fucile") {
-    pezzo(g, 0.08, 0.12, 0.5, 0, 0, 0, VERDE);
-    cilindro(g, 0.018, 0.35, 0, 0.02, -0.42, NERO);
-    pezzo(g, 0.05, 0.05, 0.2, 0, -0.01, -0.3, GRIGIO2);
-    pezzo(g, 0.07, 0.15, 0.25, 0, -0.01, 0.35, LEGNO);
-    pezzo(g, 0.06, 0.2, 0.09, 0, -0.14, 0.05, NERO, -0.2);
-    pezzo(g, 0.06, 0.25, 0.1, 0, -0.17, -0.12, 0x222222, 0.15);
-    pezzo(g, 0.03, 0.04, 0.3, 0, 0.08, -0.05, NERO);
-    g.userData.punta = new THREE.Vector3(0, 0.02, -0.62);
+    pezzo(g, 0.075, 0.11, 0.5, 0, 0, 0, VERDE);
+    pezzo(g, 0.06, 0.04, 0.28, 0, 0.075, -0.05, NERO);
+    cilindro(g, 0.017, 0.42, 0, 0.02, -0.5, NERO);
+    cilindro(g, 0.03, 0.18, 0, 0.02, -0.28, GRIGIO2);
+    cilindro(g, 0.025, 0.07, 0, 0.02, -0.74, NERO);
+    pezzo(g, 0.065, 0.14, 0.26, 0, -0.02, 0.4, LEGNO);
+    pezzo(g, 0.055, 0.19, 0.08, 0, -0.14, 0.06, NERO, -0.2);
+    pezzo(g, 0.055, 0.24, 0.09, 0, -0.17, -0.1, 0x222222, 0.15);
+    pezzo(g, 0.012, 0.03, 0.012, 0, 0.1, -0.5, 0xffffff);
+    g.userData.punta = new THREE.Vector3(0, 0.02, -0.78);
   } else if (tipo === "cecchino") {
-    pezzo(g, 0.07, 0.11, 0.6, 0, 0, 0, 0x2a2a2a);
-    cilindro(g, 0.016, 0.7, 0, 0.02, -0.65, NERO);
-    cilindro(g, 0.03, 0.06, 0, 0.02, -1.0, NERO);
-    pezzo(g, 0.08, 0.17, 0.4, 0, -0.02, 0.5, LEGNO);
-    pezzo(g, 0.06, 0.18, 0.08, 0, -0.14, 0.12, NERO, -0.2);
-    cilindro(g, 0.04, 0.4, 0, 0.14, -0.05, NERO);
-    cilindro(g, 0.05, 0.08, 0, 0.14, -0.28, GRIGIO2);
-    cilindro(g, 0.045, 0.08, 0, 0.14, 0.18, GRIGIO2);
-    pezzo(g, 0.02, 0.06, 0.04, 0, 0.09, -0.05, GRIGIO2);
-    g.userData.punta = new THREE.Vector3(0, 0.02, -1.05);
+    pezzo(g, 0.06, 0.1, 0.55, 0, 0, 0, 0x2a2a2a);
+    cilindro(g, 0.015, 0.75, 0, 0.02, -0.68, NERO);
+    cilindro(g, 0.028, 0.08, 0, 0.02, -1.06, NERO);
+    pezzo(g, 0.075, 0.16, 0.42, 0, -0.02, 0.48, LEGNO);
+    pezzo(g, 0.055, 0.18, 0.08, 0, -0.14, 0.1, NERO, -0.2);
+    cilindro(g, 0.038, 0.4, 0, 0.13, -0.05, NERO);
+    cilindro(g, 0.05, 0.07, 0, 0.13, -0.28, GRIGIO2);
+    cilindro(g, 0.045, 0.07, 0, 0.13, 0.18, GRIGIO2);
+    pezzo(g, 0.02, 0.05, 0.03, 0, 0.08, -0.05, GRIGIO2);
+    pezzo(g, 0.012, 0.08, 0.012, -0.025, -0.07, -0.72, ACCIAIO, 0.4);
+    pezzo(g, 0.012, 0.08, 0.012, 0.025, -0.07, -0.72, ACCIAIO, 0.4);
+    g.userData.punta = new THREE.Vector3(0, 0.02, -1.1);
   } else {
     pezzo(g, 0.08, 0.1, 0.4, 0, 0, 0.05, GRIGIO2);
-    cilindro(g, 0.022, 0.65, 0, 0.03, -0.5, NERO);
-    cilindro(g, 0.02, 0.55, 0, -0.03, -0.45, 0x333333);
-    pezzo(g, 0.1, 0.08, 0.25, 0, -0.04, -0.3, LEGNO);
+    cilindro(g, 0.022, 0.62, 0, 0.03, -0.5, NERO);
+    cilindro(g, 0.018, 0.5, 0, -0.03, -0.45, 0x333333);
+    pezzo(g, 0.1, 0.07, 0.24, 0, -0.045, -0.3, LEGNO);
     pezzo(g, 0.07, 0.17, 0.35, 0, -0.04, 0.45, LEGNO);
     pezzo(g, 0.05, 0.18, 0.08, 0, -0.13, 0.1, NERO, -0.2);
-    g.userData.punta = new THREE.Vector3(0, 0.03, -0.85);
+    pezzo(g, 0.012, 0.012, 0.03, 0, 0.065, -0.8, 0xffffff);
+    g.userData.punta = new THREE.Vector3(0, 0.03, -0.82);
   }
   return g;
 }
@@ -296,24 +316,48 @@ for (let i = 0; i < 14; i++) {
 spawnArma("fucile", 3, 15);
 spawnArma("pompa", -3, 12);
 spawnArma("cecchino", 0, 10);
-
+  // PERSONE: testa, collo, torso, braccia, gambe, scarpe
 const bersagli = [];
-function creaBersaglio(x, z) {
+function creaPersona(x, z, colMaglia) {
   const g = new THREE.Group();
-  const corpo = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.4), new THREE.MeshLambertMaterial({ color: 0xcc4444 }));
-  corpo.position.y = 0.9;
-  corpo.userData.parte = "corpo";
-  const testa = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshLambertMaterial({ color: 0xffd0a0 }));
-  testa.position.y = 1.75;
-  testa.userData.parte = "testa";
-  g.add(corpo, testa);
+  const pelle = new THREE.MeshLambertMaterial({ color: 0xe0b090 });
+  const maglia = new THREE.MeshLambertMaterial({ color: colMaglia });
+  const jeans = new THREE.MeshLambertMaterial({ color: 0x2a3550 });
+  const scarpe = new THREE.MeshLambertMaterial({ color: 0x151515 });
+  const capelli = new THREE.MeshLambertMaterial({ color: 0x3a2515 });
+  const parti = [];
+  function add(geo, mat, px, py, pz, tipo) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(px, py, pz);
+    m.castShadow = true;
+    m.userData.parte = tipo;
+    g.add(m);
+    parti.push(m);
+    return m;
+  }
+  add(new THREE.BoxGeometry(0.46, 0.62, 0.26), maglia, 0, 1.28, 0, "corpo");
+  add(new THREE.BoxGeometry(0.4, 0.2, 0.24), jeans, 0, 0.9, 0, "corpo");
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10), pelle, 0, 1.64, 0, "corpo");
+  add(new THREE.SphereGeometry(0.15, 16, 14), pelle, 0, 1.78, 0, "testa");
+  add(new THREE.SphereGeometry(0.16, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), capelli, 0, 1.82, -0.01, "testa");
+  for (const s of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.12, 0.55, 0.13), maglia, s * 0.3, 1.25, 0, "corpo");
+    add(new THREE.SphereGeometry(0.06, 8, 8), pelle, s * 0.3, 0.93, 0, "corpo");
+    add(new THREE.BoxGeometry(0.17, 0.78, 0.2), jeans, s * 0.11, 0.5, 0, "corpo");
+    add(new THREE.BoxGeometry(0.17, 0.1, 0.3), scarpe, s * 0.11, 0.05, -0.04, "corpo");
+  }
   g.position.set(x, 0, z);
-  g.userData = { vita: 100 };
+  g.userData = { vita: 100, parti };
   scena.add(g);
   bersagli.push(g);
 }
-creaBersaglio(-6, 0); creaBersaglio(8, -3); creaBersaglio(0, 6); creaBersaglio(15, 10); creaBersaglio(-20, -10);
+creaPersona(-6, 0, 0xcc3333);
+creaPersona(8, -3, 0x3366cc);
+creaPersona(0, 6, 0x33aa55);
+creaPersona(15, 10, 0xddaa22);
+creaPersona(-20, -10, 0x9944bb);
 
+// EFFETTI: scie, scintille, fumo, frammenti
 const effetti = [];
 function scia(da, a) {
   const dir = new THREE.Vector3().subVectors(a, da);
@@ -331,7 +375,111 @@ function scintilla(pos, colore) {
   effetti.push({ mesh: m, vita: 0.12 });
 }
 
-const g = { vita: 100, arma: null, vy: 0, aTerra: true, ultimoSparo: -10, mira: false };
+// GRANATE: tasto G, esplosione con fiamma, fumo e frammenti che dipendono dalla superficie
+const granate = [];
+const frammenti = [];
+function lanciaGranata() {
+  if (g.granate <= 0) return;
+  g.granate--;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), new THREE.MeshLambertMaterial({ color: 0x3a4a2a }));
+  const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch + 0.15, yaw, 0, "YXZ"));
+  m.position.copy(camera.position).addScaledVector(dir, 0.6);
+  scena.add(m);
+  granate.push({ mesh: m, v: dir.multiplyScalar(14), t: 0, rimb: 0 });
+}
+function esplodi(pos) {
+  const sulPavimento = pos.y < 0.6;
+  const colore = sulPavimento ? 0x6b4a2b : 0xb8b0a0;
+  const fiamma = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 12), new THREE.MeshBasicMaterial({ color: 0xffaa22, transparent: true, opacity: 0.95 }));
+  fiamma.position.copy(pos);
+  scena.add(fiamma);
+  effetti.push({ mesh: fiamma, vita: 0.35, cresce: 6 });
+  const nucleo = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
+  nucleo.position.copy(pos);
+  scena.add(nucleo);
+  effetti.push({ mesh: nucleo, vita: 0.15, cresce: 5 });
+  for (let i = 0; i < 8; i++) {
+    const fumo = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshBasicMaterial({ color: 0x333333, transparent: true, opacity: 0.6 }));
+    fumo.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 1.0, (Math.random() - 0.5) * 1.5));
+    scena.add(fumo);
+    effetti.push({ mesh: fumo, vita: 1.2, cresce: 2.5, sale: 1.5 });
+  }
+  for (let i = 0; i < 22; i++) {
+    const dim = 0.08 + Math.random() * 0.14;
+    const f = new THREE.Mesh(new THREE.BoxGeometry(dim, dim, dim), new THREE.MeshLambertMaterial({ color: colore }));
+    f.position.copy(pos);
+    scena.add(f);
+    const dir = new THREE.Vector3((Math.random() - 0.5) * 2, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 2).normalize().multiplyScalar(5 + Math.random() * 6);
+    frammenti.push({ mesh: f, v: dir, vita: 1.4 + Math.random() * 0.6 });
+  }
+  lampo.position.copy(pos);
+  lampo.intensity = 8;
+  setTimeout(() => lampo.intensity = 0, 120);
+  // danno ai bersagli vicini
+  for (const b of bersagli) {
+    const d = b.position.distanceTo(pos);
+    if (d < 7) {
+      b.userData.vita -= Math.round(110 * (1 - d / 7));
+      if (b.userData.vita <= 0) rinasci(b);
+    }
+  }
+  const dg = camera.position.distanceTo(pos);
+  if (dg < 6) subisciDanno(Math.round(70 * (1 - dg / 6)));
+}
+function rinasci(b) {
+  b.userData.vita = 100;
+  b.position.set((Math.random() - 0.5) * 60, 0, (Math.random() - 0.5) * 60 + 10);
+}
+
+function aggiornaGranate(dt) {
+  for (let i = granate.length - 1; i >= 0; i--) {
+    const gr = granate[i];
+    gr.t += dt;
+    gr.v.y -= 16 * dt;
+    const prossima = gr.mesh.position.clone().addScaledVector(gr.v, dt);
+    if (prossima.y < 0.1) {
+      prossima.y = 0.1;
+      gr.v.y *= -0.35;
+      gr.v.x *= 0.7;
+      gr.v.z *= 0.7;
+    }
+    // rimbalzo contro i muri e le scatole piccole
+    for (const o of ostacoli) {
+      const p = o.geometry.parameters;
+      const dxo = prossima.x - o.position.x, dzo = prossima.z - o.position.z, dyo = prossima.y - o.position.y;
+      const c = Math.cos(-o.rotation.y), s = Math.sin(-o.rotation.y);
+      const lx = dxo * c - dzo * s, lz = dxo * s + dzo * c;
+      if (Math.abs(lx) < p.width / 2 + 0.1 && Math.abs(lz) < p.depth / 2 + 0.1 && Math.abs(dyo) < p.height / 2 + 0.1) {
+        const rx = p.width / 2 + 0.1 - Math.abs(lx), rz = p.depth / 2 + 0.1 - Math.abs(lz), ry = p.height / 2 + 0.1 - Math.abs(dyo);
+        if (ry < rx && ry < rz) { gr.v.y *= -0.35; prossima.y = o.position.y + Math.sign(dyo) * (p.height / 2 + 0.1); }
+        else if (rx < rz) { gr.v.x *= -0.4; prossima.x = gr.mesh.position.x; }
+        else { gr.v.z *= -0.4; prossima.z = gr.mesh.position.z; }
+        gr.v.multiplyScalar(0.8);
+        break;
+      }
+    }
+    gr.mesh.position.copy(prossima);
+    gr.mesh.rotation.x += dt * 8;
+    if (gr.t > 2.2) {
+      esplodi(gr.mesh.position.clone());
+      scena.remove(gr.mesh);
+      granate.splice(i, 1);
+    }
+  }
+  for (let i = frammenti.length - 1; i >= 0; i--) {
+    const f = frammenti[i];
+    f.vita -= dt;
+    f.v.y -= 14 * dt;
+    f.mesh.position.addScaledVector(f.v, dt);
+    f.mesh.rotation.x += dt * 6;
+    f.mesh.rotation.z += dt * 5;
+    if (f.mesh.position.y < 0.05) { f.mesh.position.y = 0.05; f.v.set(0, 0, 0); }
+    if (f.vita <= 0) { scena.remove(f.mesh); frammenti.splice(i, 1); }
+  }
+}
+  const g = { vita: 100, arma: null, vy: 0, aTerra: true, ultimoSparo: -10, mira: false, granate: 3, munizioni: 0, ricarica: 0 };
+const caricatori = {};
+for (const k in tipiArma) caricatori[k] = tipiArma[k].caricatore;
 const tasti = {};
 let yaw = 0, pitch = 0, attivo = false;
 const hud = document.getElementById("hud");
@@ -347,14 +495,20 @@ function aggiornaBarra() {
   barra.style.background = v > 75 ? "#2ecc40" : v > 50 ? "#ffdc00" : v > 25 ? "#ff851b" : "#ff4136";
   vitaNum.textContent = Math.round(v);
 }
+function subisciDanno(n) {
+  g.vita -= n;
+  if (g.vita <= 0) { g.vita = 100; camera.position.set(0, 1.7, 20); }
+  aggiornaBarra();
+}
 aggiornaBarra();
 
-let armaInMano = null;
-const lampo = new THREE.PointLight(0xffaa44, 0, 6);
+const lampo = new THREE.PointLight(0xffaa44, 0, 8);
 scena.add(lampo);
+let armaInMano = null;
 function equipaggia(tipo) {
   if (armaInMano) camera.remove(armaInMano);
   g.arma = tipo;
+  g.ricarica = 0;
   armaInMano = creaModelloArma(tipo);
   armaInMano.position.set(0.22, -0.2, -0.45);
   camera.add(armaInMano);
@@ -376,7 +530,10 @@ document.addEventListener("mousemove", e => {
 });
 document.addEventListener("keydown", e => {
   tasti[e.code] = true;
-  if (e.code === "KeyE" && attivo) raccogli();
+  if (!attivo) return;
+  if (e.code === "KeyE") raccogli();
+  if (e.code === "KeyR") iniziaRicarica();
+  if (e.code === "KeyG") lanciaGranata();
   if (e.code === "Space") e.preventDefault();
 });
 document.addEventListener("keyup", e => tasti[e.code] = false);
@@ -392,6 +549,11 @@ document.addEventListener("mouseup", e => {
   if (e.button === 2) g.mira = false;
 });
 
+function iniziaRicarica() {
+  const t = tipiArma[g.arma];
+  if (g.ricarica > 0 || caricatori[g.arma] >= t.caricatore) return;
+  g.ricarica = t.ricarica;
+}
 function raccogli() {
   let migliore = -1, dist = 3.5;
   armiPerTerra.forEach((a, i) => {
@@ -410,8 +572,11 @@ function raccogli() {
 const raggio = new THREE.Raycaster();
 function spara(tempo) {
   const t = tipiArma[g.arma];
+  if (g.ricarica > 0) return;
+  if (caricatori[g.arma] <= 0) { iniziaRicarica(); return; }
   if (tempo - g.ultimoSparo < t.cadenza) return;
   g.ultimoSparo = tempo;
+  caricatori[g.arma]--;
   const colpi = g.arma === "pompa" ? 6 : 1;
   const danno = g.arma === "pompa" ? t.danno / 3 : t.danno;
   const punta = armaInMano.localToWorld(armaInMano.userData.punta.clone());
@@ -420,7 +585,7 @@ function spara(tempo) {
   lampo.intensity = 3;
   setTimeout(() => lampo.intensity = 0, 50);
   const parti = [];
-  bersagli.forEach(b => b.children.forEach(c => parti.push(c)));
+  bersagli.forEach(b => b.userData.parti.forEach(c => parti.push(c)));
   for (let i = 0; i < colpi; i++) {
     const disp = (g.mira ? 0.0 : 0.02) + (g.arma === "pompa" ? 0.1 : 0);
     const dir = new THREE.Vector2((Math.random() - 0.5) * disp, (Math.random() - 0.5) * disp);
@@ -434,15 +599,13 @@ function spara(tempo) {
         const b = hit.object.parent;
         const mult = hit.object.userData.parte === "testa" ? t.testa : 1;
         b.userData.vita -= danno * mult;
-        if (b.userData.vita <= 0) {
-          b.userData.vita = 100;
-          b.position.set((Math.random() - 0.5) * 60, 0, (Math.random() - 0.5) * 60 + 10);
-        }
+        if (b.userData.vita <= 0) rinasci(b);
       }
     }
   }
   armaInMano.position.z += 0.07;
   pitch += g.arma === "cecchino" ? 0.03 : 0.006;
+  if (caricatori[g.arma] <= 0) iniziaRicarica();
 }
 
 const orologio = new THREE.Clock();
@@ -479,10 +642,10 @@ function ciclo() {
     camera.position.y += g.vy * dt;
     let suolo = 0;
     for (const o of ostacoli) {
-      if (o === tetto && camera.position.y < ALT - 1) continue;
       const p = o.geometry.parameters;
       const alto = o.position.y + p.height / 2;
       if (p.height > 1.6 && o !== tetto) continue;
+      if (o === tetto && camera.position.y < ALT - 0.5) continue;
       const dxo = camera.position.x - o.position.x, dzo = camera.position.z - o.position.z;
       const c = Math.cos(-o.rotation.y), s = Math.sin(-o.rotation.y);
       const lx = dxo * c - dzo * s, lz = dxo * s + dzo * c;
@@ -490,8 +653,13 @@ function ciclo() {
     }
     if (camera.position.y <= suolo + 1.7) { camera.position.y = suolo + 1.7; g.vy = 0; g.aTerra = true; }
     else g.aTerra = false;
+    if (g.ricarica > 0) {
+      g.ricarica -= dt;
+      if (g.ricarica <= 0) { g.ricarica = 0; caricatori[g.arma] = tipiArma[g.arma].caricatore; }
+    }
     if (sparaTenuto) spara(tempo);
   }
+  aggiornaGranate(dt);
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
   const zoom = g.mira ? (g.arma === "cecchino" ? 14 : 55) : 75;
@@ -502,17 +670,23 @@ function ciclo() {
   mirinoDiv.style.display = (g.mira && g.arma === "cecchino") ? "none" : "block";
   if (armaInMano) {
     armaInMano.visible = !otticaAttiva;
+    const giu = g.ricarica > 0 ? -0.2 : 0;
     armaInMano.position.x += ((g.mira ? 0 : 0.22) - armaInMano.position.x) * 0.25;
-    armaInMano.position.y += ((g.mira ? -0.13 : -0.2) - armaInMano.position.y) * 0.25;
+    armaInMano.position.y += ((g.mira ? -0.13 : -0.2) + giu - armaInMano.position.y) * 0.25;
     armaInMano.position.z += (-0.45 - armaInMano.position.z) * 0.25;
   }
   for (let i = effetti.length - 1; i >= 0; i--) {
-    effetti[i].vita -= dt;
-    if (effetti[i].vita <= 0) { scena.remove(effetti[i].mesh); effetti.splice(i, 1); }
+    const e = effetti[i];
+    e.vita -= dt;
+    if (e.cresce) e.mesh.scale.addScalar(e.cresce * dt);
+    if (e.sale) e.mesh.position.y += e.sale * dt;
+    if (e.mesh.material.transparent && e.cresce) e.mesh.material.opacity = Math.max(0, e.vita * 2);
+    if (e.vita <= 0) { scena.remove(e.mesh); effetti.splice(i, 1); }
   }
   armiPerTerra.forEach(a => a.mesh.rotation.y += dt);
   const vicino = armiPerTerra.some(a => a.mesh.position.distanceTo(camera.position) < 3.5);
-  hud.textContent = "Arma: " + tipiArma[g.arma].nome + (vicino ? "   [E] per raccogliere" : "");
+  const t = tipiArma[g.arma];
+  hud.textContent = t.nome + "   " + (g.ricarica > 0 ? "ricarico..." : caricatori[g.arma] + " / " + t.caricatore) + "   Granate: " + g.granate + (vicino ? "   [E] raccogli" : "");
   renderer.render(scena, camera);
 }
 ciclo();
