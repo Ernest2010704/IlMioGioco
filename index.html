@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Il mio gioco</title>
+<style>
+  body { margin: 0; background: #222; }
+  canvas { display: block; margin: 20px auto; background: #333; }
+</style>
+</head>
+<body>
+<canvas id="gioco" width="600" height="400"></canvas>
+<script>
+const canvas = document.getElementById("gioco");
+const ctx = canvas.getContext("2d");
+const giocatore = { x: 280, y: 180, dim: 40, vel: 4 };
+const tasti = {};
+window.addEventListener("keydown", e => tasti[e.key] = true);
+window.addEventListener("keyup", e => tasti[e.key] = false);
+
+function aggiorna() {
+  if (tasti["ArrowLeft"]) giocatore.x -= giocatore.vel;
+  if (tasti["ArrowRight"]) giocatore.x += giocatore.vel;
+  if (tasti["ArrowUp"]) giocatore.y -= giocatore.vel;
+  if (tasti["ArrowDown"]) giocatore.y += giocatore.vel;
+  giocatore.x = Math.max(0, Math.min(canvas.width - giocatore.dim, giocatore.x));
+  giocatore.y = Math.max(0, Math.min(canvas.height - giocatore.dim, giocatore.y));
+}
+
+function disegna() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "orange";
+  ctx.fillRect(giocatore.x, giocatore.y, giocatore.dim, giocatore.dim);
+}
+
+function ciclo() {
+  aggiorna();
+  disegna();
+  requestAnimationFrame(ciclo);
+}
+ciclo();
+</script>
+</body>
+</html>
