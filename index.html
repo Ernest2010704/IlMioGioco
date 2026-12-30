@@ -2,35 +2,87 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<title>Il mio gioco</title>
+<title>Caos Party</title>
 <style>
-  body { margin: 0; background: #222; }
-  canvas { display: block; margin: 20px auto; background: #333; }
+  body { margin: 0; background: #222; color: white; font-family: sans-serif; text-align: center; }
+  canvas { display: block; margin: 10px auto; background: #333; }
+  input, button { font-size: 18px; padding: 8px; margin: 4px; }
 </style>
 </head>
 <body>
-<canvas id="gioco" width="600" height="400"></canvas>
-<script>
+<h2>Caos Party</h2>
+<div id="menu">
+  <input id="nome" placeholder="Il tuo nome" maxlength="12"><br>
+  <input id="codice" placeholder="Codice stanza" maxlength="10"><br>
+  <button id="entra">Entra nella stanza</button>
+</div>
+<div id="info"></div>
+<canvas id="gioco" width="600" height="400" style="display:none"></canvas>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getDatabase, ref, set, onValue, onDisconnect, remove } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCzfMRLALwUVITzmkZ7-MKodWtmLOUdWxM",
+  authDomain: "caosparty.firebaseapp.com",
+  databaseURL: "https://caosparty-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "caosparty",
+  storageBucket: "caosparty.firebasestorage.app",
+  messagingSenderId: "1019143597263",
+  appId: "1:1019143597263:web:6955cbc65b3910a3721bba"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
 const canvas = document.getElementById("gioco");
 const ctx = canvas.getContext("2d");
-const giocatore = { x: 280, y: 180, dim: 40, vel: 4 };
+const colori = ["orange", "deepskyblue", "limegreen", "hotpink", "yellow", "violet", "red", "white"];
+const mioId = "p" + Math.floor(Math.random() * 1000000);
+const io = { x: 280, y: 180, dim: 40, vel: 4, nome: "", colore: "orange" };
+let altri = {};
+let miaRef = null;
 const tasti = {};
 window.addEventListener("keydown", e => tasti[e.key] = true);
 window.addEventListener("keyup", e => tasti[e.key] = false);
 
+document.getElementById("entra").onclick = () => {
+  const nome = document.getElementById("nome").value.trim() || "Giocatore";
+  const codice = document.getElementById("codice").value.trim().toLowerCase();
+  if (!codice) { alert("Scrivi un codice stanza, uguale per tutti gli amici."); return; }
+  io.nome = nome;
+  io.colore = colori[Math.floor(Math.random() * colori.length)];
+  miaRef = ref(db, "stanze/" + codice + "/" + mioId);
+  onDisconnect(miaRef).remove();
+  onValue(ref(db, "stanze/" + codice), snap => { altri = snap.val() || {}; });
+  document.getElementById("menu").style.display = "none";
+  canvas.style.display = "block";
+  document.getElementById("info").textContent = "Stanza: " + codice + " (dai questo codice agli amici)";
+  ciclo();
+};
+
 function aggiorna() {
-  if (tasti["ArrowLeft"]) giocatore.x -= giocatore.vel;
-  if (tasti["ArrowRight"]) giocatore.x += giocatore.vel;
-  if (tasti["ArrowUp"]) giocatore.y -= giocatore.vel;
-  if (tasti["ArrowDown"]) giocatore.y += giocatore.vel;
-  giocatore.x = Math.max(0, Math.min(canvas.width - giocatore.dim, giocatore.x));
-  giocatore.y = Math.max(0, Math.min(canvas.height - giocatore.dim, giocatore.y));
+  if (tasti["ArrowLeft"]) io.x -= io.vel;
+  if (tasti["ArrowRight"]) io.x += io.vel;
+  if (tasti["ArrowUp"]) io.y -= io.vel;
+  if (tasti["ArrowDown"]) io.y += io.vel;
+  io.x = Math.max(0, Math.min(canvas.width - io.dim, io.x));
+  io.y = Math.max(0, Math.min(canvas.height - io.dim, io.y));
+  set(miaRef, { x: io.x, y: io.y, nome: io.nome, colore: io.colore });
 }
 
 function disegna() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "orange";
-  ctx.fillRect(giocatore.x, giocatore.y, giocatore.dim, giocatore.dim);
+  for (const id in altri) {
+    const p = altri[id];
+    ctx.fillStyle = p.colore;
+    ctx.fillRect(p.x, p.y, io.dim, io.dim);
+    ctx.fillStyle = "white";
+    ctx.font = "14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(p.nome, p.x + io.dim / 2, p.y - 6);
+  }
 }
 
 function ciclo() {
@@ -38,7 +90,6 @@ function ciclo() {
   disegna();
   requestAnimationFrame(ciclo);
 }
-ciclo();
 </script>
 </body>
 </html>
