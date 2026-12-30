@@ -6,24 +6,39 @@
 <style>
   body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
   #hud { position: fixed; top: 10px; left: 10px; color: white; font-size: 18px; text-shadow: 1px 1px 2px black; }
+  #barraBox { position: fixed; left: 10px; bottom: 14px; width: 260px; height: 22px; background: rgba(0,0,0,0.55); border: 2px solid #fff; border-radius: 4px; overflow: hidden; }
+  #barra { height: 100%; width: 100%; background: #2ecc40; transition: width 0.15s, background 0.15s; }
+  #tacche { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 24px, rgba(0,0,0,0.6) 24px 26px); }
+  #vitaNum { position: fixed; left: 280px; bottom: 14px; color: white; font-size: 20px; font-weight: bold; text-shadow: 1px 1px 2px black; }
   #mirino { position: fixed; top: 50%; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; pointer-events: none; }
   #mirino::before, #mirino::after { content: ""; position: absolute; background: rgba(255,255,255,0.9); }
   #mirino::before { left: 10px; top: 0; width: 2px; height: 22px; -webkit-mask: linear-gradient(#000 0 7px, transparent 7px 15px, #000 15px); mask: linear-gradient(#000 0 7px, transparent 7px 15px, #000 15px); }
   #mirino::after { top: 10px; left: 0; width: 22px; height: 2px; -webkit-mask: linear-gradient(90deg, #000 0 7px, transparent 7px 15px, #000 15px); mask: linear-gradient(90deg, #000 0 7px, transparent 7px 15px, #000 15px); }
-  #ottica { position: fixed; inset: 0; display: none; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0 32vh, #000 32.3vh); }
-  #ottica svg { position: absolute; left: 50%; top: 50%; width: 64vh; height: 64vh; margin: -32vh 0 0 -32vh; }
+  #ottica { position: fixed; inset: 0; display: none; pointer-events: none; }
+  #ottica .bordo { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 40vh, rgba(0,0,0,0.85) 47vh); }
+  #ottica .sfoca { position: absolute; inset: 0; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); -webkit-mask: radial-gradient(circle at 50% 50%, transparent 0 22vh, #000 34vh); mask: radial-gradient(circle at 50% 50%, transparent 0 22vh, #000 34vh); }
+  #ottica svg { position: absolute; left: 50%; top: 50%; width: 80vh; height: 80vh; margin: -40vh 0 0 -40vh; }
   #start { position: fixed; inset: 0; background: rgba(0,0,0,0.75); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; text-align: center; }
+  #morto { position: fixed; inset: 0; background: rgba(120,0,0,0.6); color: white; display: none; align-items: center; justify-content: center; font-size: 44px; font-weight: bold; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="hud"></div>
+<div id="barraBox"><div id="barra"></div><div id="tacche"></div></div>
+<div id="vitaNum">100</div>
 <div id="mirino"></div>
+<div id="morto">SEI MORTO</div>
 <div id="ottica">
-  <svg viewBox="-100 -100 200 200" stroke="black" fill="none">
-    <line x1="-100" y1="0" x2="100" y2="0" stroke-width="0.6"/>
-    <line x1="0" y1="-100" x2="0" y2="100" stroke-width="0.6"/>
-    <line x1="-8" y1="0" x2="8" y2="0" stroke-width="2"/>
-    <g stroke-width="0.8">
+  <div class="sfoca"></div>
+  <div class="bordo"></div>
+  <svg viewBox="-100 -100 200 200" fill="none">
+    <line x1="-100" y1="0" x2="-6" y2="0" stroke="red" stroke-width="0.7"/>
+    <line x1="6" y1="0" x2="100" y2="0" stroke="red" stroke-width="0.7"/>
+    <line x1="0" y1="-100" x2="0" y2="-6" stroke="red" stroke-width="0.7"/>
+    <line x1="0" y1="6" x2="0" y2="100" stroke="red" stroke-width="0.7"/>
+    <line x1="-3" y1="-3" x2="3" y2="3" stroke="red" stroke-width="1.4"/>
+    <line x1="3" y1="-3" x2="-3" y2="3" stroke="red" stroke-width="1.4"/>
+    <g stroke="red" stroke-width="0.8">
       <line x1="-6" y1="20" x2="6" y2="20"/>
       <line x1="-9" y1="40" x2="9" y2="40"/>
       <line x1="-6" y1="60" x2="6" y2="60"/>
@@ -35,8 +50,10 @@
       <line x1="-40" y1="-3" x2="-40" y2="3"/>
       <line x1="-60" y1="-3" x2="-60" y2="3"/>
     </g>
-    <g font-size="6" fill="black" stroke="none">
+    <g font-size="6" fill="red" stroke="none">
+      <text x="11" y="22">1</text>
       <text x="11" y="42">2</text>
+      <text x="11" y="62">3</text>
       <text x="11" y="82">4</text>
     </g>
   </svg>
@@ -78,53 +95,74 @@ terreno.rotation.x = -Math.PI / 2;
 terreno.receiveShadow = true;
 scena.add(terreno);
 
+// ostacoli: scatole su cui si cammina o contro cui si sbatte
 const ostacoli = [];
-function scatola(x, y, z, w, h, d, colore, aggiungi = true) {
+function scatola(x, y, z, w, h, d, colore, solido = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colore }));
   m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true;
   scena.add(m);
-  if (aggiungi) ostacoli.push(m);
+  if (solido) ostacoli.push(m);
   return m;
 }
 
-// Palazzo di 4 piani: pareti piene con porta davanti e finestre
+// ---- PALAZZO: 4 piani, 20 x 16, centro in (0, -14) ----
 const C = 0xb8b0a0, V = 0x88aacc;
-const PIANO = 3.2, PIANI = 4, ALT = PIANO * PIANI;
-scatola(0, ALT / 2, -22, 18, ALT, 0.5, C);
-scatola(-9, ALT / 2, -14, 0.5, ALT, 16, C);
-scatola(9, ALT / 2, -14, 0.5, ALT, 16, C);
-scatola(-5.5, ALT / 2, -6, 7, ALT, 0.5, C);
-scatola(5.5, ALT / 2, -6, 7, ALT, 0.5, C);
-scatola(0, PIANO * 2.3 + (ALT - PIANO * 2.3) / 2 - 0.0, -6, 4, ALT - PIANO * 2.3 + 0.0, 0.5, C);
-const tetto = scatola(0, ALT + 0.25, -14, 19, 0.5, 17, 0x8a5a4a);
-// Finestre decorative sulle pareti
+const PIANO = 3.4, PIANI = 4, ALT = PIANO * PIANI;
+const X0 = -10, X1 = 10, Z0 = -22, Z1 = -6;
+const SP = 0.4;
+
+// per ogni piano: pareti con finestre (vuoti veri) e porta al piano terra
 for (let p = 0; p < PIANI; p++) {
-  for (const x of [-6, 0, 6]) {
-    scatola(x, p * PIANO + 1.8, -5.7, 2, 1.2, 0.1, V, false);
-    scatola(x, p * PIANO + 1.8, -22.3, 2, 1.2, 0.1, V, false);
+  const y0 = p * PIANO;
+  // parete nord (fondo)
+  scatola(0, y0 + PIANO / 2, Z0, 20, PIANO, SP, C);
+  // pareti est e ovest
+  scatola(X0, y0 + PIANO / 2, (Z0 + Z1) / 2, SP, PIANO, 16, C);
+  scatola(X1, y0 + PIANO / 2, (Z0 + Z1) / 2, SP, PIANO, 16, C);
+  // parete sud (fronte)
+  if (p === 0) {
+    // porta larga 4, alta 2.6: due pilastri e un architrave
+    scatola(-6, PIANO / 2, Z1, 8, PIANO, SP, C);
+    scatola(6, PIANO / 2, Z1, 8, PIANO, SP, C);
+    scatola(0, 2.6 + (PIANO - 2.6) / 2, Z1, 4, PIANO - 2.6, SP, C);
+  } else {
+    // piani alti: fascia piena con finestre vere (bordo basso 0-1, alto 2.2-3.4)
+    scatola(0, y0 + 0.5, Z1, 20, 1, SP, C);
+    scatola(0, y0 + 2.8, Z1, 20, 1.2, SP, C);
+    for (const [a, b] of [[-10, -7.5], [-4.5, -1.5], [1.5, 4.5], [7.5, 10]]) {
+      scatola((a + b) / 2, y0 + 1.6, Z1, b - a, 1.2, SP, C);
+    }
+    // vetri finti, non solidi, un poco dentro
+    for (const x of [-6, 0, 6]) scatola(x, y0 + 1.6, Z1 + 0.05, 3, 1.2, 0.04, V, false);
   }
 }
-// Pavimenti dei piani (con un buco per la scala)
+// finestre anche sul fondo, solo come vetri e fasce
+// pavimenti dei piani alti, con un buco di 4 x 14 sul lato destro per le scale
 for (let p = 1; p < PIANI; p++) {
-  scatola(-3, p * PIANO, -14, 12, 0.3, 16, 0x777777);
-  scatola(6.5, p * PIANO, -14, 5, 0.3, 16, 0x777777);
+  scatola(-3, p * PIANO - 0.15, (Z0 + Z1) / 2, 14, 0.3, 16, 0x777777);
+  scatola(8, p * PIANO - 0.15, (Z0 + Z1) / 2 + 6.5, 4, 0.3, 3, 0x777777);
+  scatola(8, p * PIANO - 0.15, Z0 + 1.5, 4, 0.3, 3, 0x777777);
 }
-// Rampa: scalini lungo la parete destra
-for (let i = 0; i < 12 * (PIANI - 1); i++) {
-  const quota = (i + 1) * 0.27;
-  const piano = Math.floor(i / 12);
-  const z = -7 - (i % 12) * 1.2;
-  scatola(3.2, quota - 0.1, z, 2.2, 0.2, 1.2, 0x999999);
+const tetto = scatola(0, ALT + 0.15, (Z0 + Z1) / 2, 21, 0.3, 17, 0x8a5a4a);
+
+// scale larghe: 3 metri, una rampa a gradini per ogni piano, lungo il lato destro
+const GR = 17;
+const alzata = PIANO / GR;
+for (let p = 0; p < PIANI - 1; p++) {
+  for (let i = 0; i < GR; i++) {
+    const quota = p * PIANO + (i + 1) * alzata;
+    const z = (p % 2 === 0) ? (Z1 - 1.6 - i * 0.55) : (Z0 + 1.6 + i * 0.55);
+    scatola(8, quota - alzata / 2, z, 3, alzata, 0.6, 0x999999);
+  }
 }
 
-// Ripari moderni
+// ripari moderni
 scatola(-15, 0.5, 5, 4, 1, 1, 0x888888);
 scatola(14, 0.5, 8, 1, 1, 4, 0x888888);
 scatola(-4, 0.75, 8, 3, 1.5, 1.2, 0x666666);
 scatola(6, 0.75, 14, 3, 1.5, 1.2, 0x666666);
-
-// Auto con ruote, finestrini, fari
+// auto con ruote, finestrini e fari
 function creaAuto(x, z, colore, rot) {
   const g = new THREE.Group();
   const lamiera = new THREE.MeshLambertMaterial({ color: colore });
@@ -157,9 +195,8 @@ function creaAuto(x, z, colore, rot) {
   }
   g.position.set(x, 0, z);
   g.rotation.y = rot;
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scena.add(g);
-  // Collisione semplice: scatola invisibile
   const col = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.8, 1.9), new THREE.MeshBasicMaterial({ visible: false }));
   col.position.set(x, 0.9, z);
   col.rotation.y = rot;
@@ -169,59 +206,78 @@ function creaAuto(x, z, colore, rot) {
 creaAuto(22, -5, 0xaa2222, 0.3);
 creaAuto(-22, 10, 0x2244aa, -0.6);
 
-// Armi: tutte con la canna verso -Z, cioè dritta davanti
+// armi: tutte con la canna verso -Z
 const tipiArma = {
-  pistola:  { nome: "Pistola", lung: 0.28, danno: 12, testa: 2, cadenza: 0.3, colore: 0x333333, tipo: "pistola" },
-  fucile:   { nome: "Fucile d'assalto", lung: 0.8, danno: 8, testa: 1.6, cadenza: 0.09, colore: 0x2f3b2f, tipo: "fucile" },
-  cecchino: { nome: "Cecchino", lung: 1.3, danno: 55, testa: 3, cadenza: 1.2, colore: 0x222222, tipo: "cecchino" },
-  pompa:    { nome: "Pompa", lung: 0.95, danno: 45, testa: 1.5, cadenza: 0.9, colore: 0x5a3a20, tipo: "pompa" }
+  pistola:  { nome: "Pistola", lung: 0.3, danno: 12, testa: 2, cadenza: 0.3 },
+  fucile:   { nome: "Fucile d'assalto", lung: 0.85, danno: 8, testa: 1.6, cadenza: 0.09 },
+  cecchino: { nome: "Cecchino", lung: 1.4, danno: 55, testa: 3, cadenza: 1.2 },
+  pompa:    { nome: "Pompa", lung: 1.0, danno: 45, testa: 1.5, cadenza: 0.9 }
 };
-
+function pezzo(g, w, h, d, x, y, z, colore, rx = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: colore }));
+  m.position.set(x, y, z);
+  m.rotation.x = rx;
+  g.add(m);
+  return m;
+}
+function cilindro(g, r, lung, x, y, z, colore) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, lung, 10), new THREE.MeshLambertMaterial({ color: colore }));
+  m.rotation.x = Math.PI / 2;
+  m.position.set(x, y, z);
+  g.add(m);
+  return m;
+}
 function creaModelloArma(tipo) {
-  const t = tipiArma[tipo];
   const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: t.colore });
-  const nero = new THREE.MeshLambertMaterial({ color: 0x111111 });
-  const L = t.lung;
-  const corpo = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, L * 0.6), mat);
-  corpo.position.z = 0;
-  const canna = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, L * 0.55, 8), nero);
-  canna.rotation.x = Math.PI / 2;
-  canna.position.set(0, 0.03, -L * 0.55);
-  const imp = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.09), mat);
-  imp.position.set(0, -0.15, L * 0.12);
-  imp.rotation.x = -0.3;
-  g.add(corpo, canna, imp);
-  if (tipo !== "pistola") {
-    const calcio = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.17, L * 0.28), mat);
-    calcio.position.set(0, -0.03, L * 0.45);
-    g.add(calcio);
+  const NERO = 0x1a1a1a, GRIGIO = 0x444444, LEGNO = 0x6b4423, VERDE = 0x3a4a3a;
+  if (tipo === "pistola") {
+    pezzo(g, 0.06, 0.09, 0.3, 0, 0.02, -0.05, GRIGIO);
+    pezzo(g, 0.05, 0.05, 0.1, 0, 0.0, -0.22, NERO);
+    cilindro(g, 0.015, 0.1, 0, 0.03, -0.25, NERO);
+    pezzo(g, 0.055, 0.18, 0.08, 0, -0.1, 0.06, NERO, -0.25);
+    pezzo(g, 0.01, 0.02, 0.02, 0, 0.075, -0.19, 0xffffff);
+    pezzo(g, 0.01, 0.02, 0.02, 0, 0.075, 0.07, 0xffffff);
+    g.userData.punta = new THREE.Vector3(0, 0.03, -0.32);
+  } else if (tipo === "fucile") {
+    pezzo(g, 0.08, 0.12, 0.5, 0, 0, 0, VERDE);
+    cilindro(g, 0.018, 0.35, 0, 0.02, -0.42, NERO);
+    pezzo(g, 0.05, 0.05, 0.2, 0, -0.01, -0.3, GRIGIO);
+    pezzo(g, 0.07, 0.15, 0.25, 0, -0.01, 0.35, LEGNO);
+    pezzo(g, 0.06, 0.2, 0.09, 0, -0.14, 0.05, NERO, -0.2);
+    pezzo(g, 0.06, 0.25, 0.1, 0, -0.17, -0.12, 0x222222, 0.15);
+    pezzo(g, 0.03, 0.04, 0.3, 0, 0.08, -0.05, NERO);
+    pezzo(g, 0.012, 0.04, 0.012, 0, 0.1, -0.35, 0xffffff);
+    g.userData.punta = new THREE.Vector3(0, 0.02, -0.62);
+  } else if (tipo === "cecchino") {
+    pezzo(g, 0.07, 0.11, 0.6, 0, 0, 0, 0x2a2a2a);
+    cilindro(g, 0.016, 0.7, 0, 0.02, -0.65, NERO);
+    cilindro(g, 0.03, 0.06, 0, 0.02, -1.0, NERO);
+    pezzo(g, 0.08, 0.17, 0.4, 0, -0.02, 0.5, LEGNO);
+    pezzo(g, 0.06, 0.18, 0.08, 0, -0.14, 0.12, NERO, -0.2);
+    cilindro(g, 0.04, 0.4, 0, 0.14, -0.05, NERO);
+    cilindro(g, 0.05, 0.08, 0, 0.14, -0.28, GRIGIO);
+    cilindro(g, 0.045, 0.08, 0, 0.14, 0.18, GRIGIO);
+    pezzo(g, 0.02, 0.06, 0.04, 0, 0.09, -0.05, GRIGIO);
+    pezzo(g, 0.01, 0.1, 0.01, -0.03, -0.1, -0.7, GRIGIO, 0.5);
+    pezzo(g, 0.01, 0.1, 0.01, 0.03, -0.1, -0.7, GRIGIO, 0.5);
+    g.userData.punta = new THREE.Vector3(0, 0.02, -1.05);
+  } else {
+    pezzo(g, 0.08, 0.1, 0.4, 0, 0, 0.05, GRIGIO);
+    cilindro(g, 0.022, 0.65, 0, 0.03, -0.5, NERO);
+    cilindro(g, 0.02, 0.55, 0, -0.03, -0.45, 0x333333);
+    pezzo(g, 0.1, 0.08, 0.25, 0, -0.04, -0.3, LEGNO);
+    pezzo(g, 0.07, 0.17, 0.35, 0, -0.04, 0.45, LEGNO);
+    pezzo(g, 0.05, 0.18, 0.08, 0, -0.13, 0.1, NERO, -0.2);
+    pezzo(g, 0.012, 0.012, 0.03, 0, 0.065, -0.78, 0xffffff);
+    g.userData.punta = new THREE.Vector3(0, 0.03, -0.85);
   }
-  if (tipo === "fucile") {
-    const cal = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.1), mat);
-    cal.position.set(0, -0.16, -0.08);
-    cal.rotation.x = 0.15;
-    g.add(cal);
-  }
-  if (tipo === "cecchino") {
-    const ott = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 10), nero);
-    ott.rotation.x = Math.PI / 2;
-    ott.position.set(0, 0.14, -0.05);
-    g.add(ott);
-  }
-  if (tipo === "pompa") {
-    const ca = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.3), new THREE.MeshLambertMaterial({ color: 0x7a5530 }));
-    ca.position.set(0, -0.08, -L * 0.3);
-    g.add(ca);
-  }
-  g.userData.punta = new THREE.Vector3(0, 0.03, -L * 0.85);
   return g;
 }
 
 const armiPerTerra = [];
 function spawnArma(tipo, x, z) {
   const m = creaModelloArma(tipo);
-  m.position.set(x, 0.5, z);
+  m.position.set(x, 0.6, z);
   m.rotation.y = Math.random() * 6;
   m.scale.setScalar(1.6);
   scena.add(m);
@@ -233,8 +289,9 @@ for (let i = 0; i < 14; i++) {
 }
 spawnArma("fucile", 3, 15);
 spawnArma("pompa", -3, 12);
+spawnArma("cecchino", 0, 10);
 
-// Bersagli
+// bersagli
 const bersagli = [];
 function creaBersaglio(x, z) {
   const g = new THREE.Group();
@@ -252,7 +309,7 @@ function creaBersaglio(x, z) {
 }
 creaBersaglio(-6, 0); creaBersaglio(8, -3); creaBersaglio(0, 6); creaBersaglio(15, 10); creaBersaglio(-20, -10);
 
-// Effetti di sparo: scia e lampo
+// effetti: scia del proiettile e lampo
 const effetti = [];
 function scia(da, a) {
   const dir = new THREE.Vector3().subVectors(a, da);
@@ -263,14 +320,14 @@ function scia(da, a) {
   scena.add(m);
   effetti.push({ mesh: m, vita: 0.08 });
 }
-function scintilla(pos, colore = 0xffaa33) {
+function scintilla(pos, colore) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: colore, transparent: true }));
   m.position.copy(pos);
   scena.add(m);
   effetti.push({ mesh: m, vita: 0.12 });
 }
 
-// Stato giocatore
+// stato del giocatore
 const g = { vita: 100, arma: null, vy: 0, aTerra: true, ultimoSparo: -10, mira: false };
 const tasti = {};
 let yaw = 0, pitch = 0, attivo = false;
@@ -278,9 +335,20 @@ const hud = document.getElementById("hud");
 const start = document.getElementById("start");
 const mirinoDiv = document.getElementById("mirino");
 const ottica = document.getElementById("ottica");
+const barra = document.getElementById("barra");
+const vitaNum = document.getElementById("vitaNum");
+
+function aggiornaBarra() {
+  const v = Math.max(0, g.vita);
+  barra.style.width = v + "%";
+  barra.style.background = v > 75 ? "#2ecc40" : v > 50 ? "#ffdc00" : v > 25 ? "#ff851b" : "#ff4136";
+  vitaNum.textContent = Math.round(v);
+}
+aggiornaBarra();
 
 let armaInMano = null;
 const lampo = new THREE.PointLight(0xffaa44, 0, 6);
+scena.add(lampo);
 function equipaggia(tipo) {
   if (armaInMano) camera.remove(armaInMano);
   g.arma = tipo;
@@ -344,7 +412,7 @@ function spara(tempo) {
   const colpi = g.arma === "pompa" ? 6 : 1;
   const danno = g.arma === "pompa" ? t.danno / 3 : t.danno;
   const punta = armaInMano.localToWorld(armaInMano.userData.punta.clone());
-  scintilla(punta);
+  scintilla(punta, 0xffaa33);
   lampo.position.copy(punta);
   lampo.intensity = 3;
   setTimeout(() => lampo.intensity = 0, 50);
@@ -373,7 +441,6 @@ function spara(tempo) {
   armaInMano.position.z += 0.07;
   pitch += g.arma === "cecchino" ? 0.03 : 0.006;
 }
-scena.add(lampo);
 
 const orologio = new THREE.Clock();
 function ciclo() {
@@ -382,18 +449,18 @@ function ciclo() {
   const tempo = orologio.elapsedTime;
   if (attivo) {
     const sprint = tasti["ShiftLeft"] && !g.mira;
-    const vel = (g.mira ? 2.2 : sprint ? 8 : 4.5);
+    const vel = g.mira ? 2.2 : sprint ? 8 : 4.5;
     const avanti = (tasti["KeyW"] ? 1 : 0) - (tasti["KeyS"] ? 1 : 0);
     const lato = (tasti["KeyD"] ? 1 : 0) - (tasti["KeyA"] ? 1 : 0);
     const dx = (-Math.sin(yaw) * avanti + Math.cos(yaw) * lato) * vel * dt;
     const dz = (-Math.cos(yaw) * avanti - Math.sin(yaw) * lato) * vel * dt;
     const piedi = camera.position.y - 1.7;
-    function libero(nx, nz) {
+    const libero = (nx, nz) => {
       for (const o of ostacoli) {
         if (o === tetto) continue;
         const p = o.geometry.parameters;
         const alto = o.position.y + p.height / 2;
-        if (alto <= piedi + 0.4) continue;
+        if (alto <= piedi + 0.5) continue;
         if (o.position.y - p.height / 2 > piedi + 1.6) continue;
         const dxo = nx - o.position.x, dzo = nz - o.position.z;
         const c = Math.cos(-o.rotation.y), s = Math.sin(-o.rotation.y);
@@ -401,23 +468,22 @@ function ciclo() {
         if (Math.abs(lx) < p.width / 2 + 0.35 && Math.abs(lz) < p.depth / 2 + 0.35) return false;
       }
       return true;
-    }
+    };
     if (libero(camera.position.x + dx, camera.position.z)) camera.position.x += dx;
     if (libero(camera.position.x, camera.position.z + dz)) camera.position.z += dz;
     if (tasti["Space"] && g.aTerra) { g.vy = 6; g.aTerra = false; }
     g.vy -= 18 * dt;
     camera.position.y += g.vy * dt;
-    // Pavimento: terreno, scalini e piani
     let suolo = 0;
     for (const o of ostacoli) {
       if (o === tetto && camera.position.y < ALT - 1) continue;
       const p = o.geometry.parameters;
       const alto = o.position.y + p.height / 2;
-      if (p.height > 1.5 && o !== tetto) continue;
+      if (p.height > 1.6 && o !== tetto) continue;
       const dxo = camera.position.x - o.position.x, dzo = camera.position.z - o.position.z;
       const c = Math.cos(-o.rotation.y), s = Math.sin(-o.rotation.y);
       const lx = dxo * c - dzo * s, lz = dxo * s + dzo * c;
-      if (Math.abs(lx) < p.width / 2 + 0.1 && Math.abs(lz) < p.depth / 2 + 0.1 && alto <= piedi + 0.5 && alto > suolo) suolo = alto;
+      if (Math.abs(lx) < p.width / 2 + 0.1 && Math.abs(lz) < p.depth / 2 + 0.1 && alto <= piedi + 0.6 && alto > suolo) suolo = alto;
     }
     if (camera.position.y <= suolo + 1.7) { camera.position.y = suolo + 1.7; g.vy = 0; g.aTerra = true; }
     else g.aTerra = false;
@@ -443,7 +509,7 @@ function ciclo() {
   }
   armiPerTerra.forEach(a => a.mesh.rotation.y += dt);
   const vicino = armiPerTerra.some(a => a.mesh.position.distanceTo(camera.position) < 3.5);
-  hud.textContent = "Arma: " + tipiArma[g.arma].nome + "   Vita: " + g.vita + (vicino ? "   [E] per raccogliere" : "");
+  hud.textContent = "Arma: " + tipiArma[g.arma].nome + (vicino ? "   [E] per raccogliere" : "");
   renderer.render(scena, camera);
 }
 ciclo();
